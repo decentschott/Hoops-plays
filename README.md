@@ -1,0 +1,114 @@
+# 🏀 Hoops Plays
+
+Draw basketball plays, animate them step by step, and share them with your players with a single link.
+
+Built for coaches of **young players**: plays are broken into small steps, every player has their own colour, each action is labelled as it happens (CUT, DRIBBLE, SCREEN, PASS, SHOOT!), and every step is described in plain English ("5 sets a screen for 1", "1 cuts to the basket").
+
+No install, no accounts, no server. It's a static web page that works on a laptop, tablet or phone.
+
+## What young players need to see, and how the app shows it
+
+| Players need to know… | How Hoops Plays shows it |
+| --- | --- |
+| **Where do I start?** | A *Setup* view with formations (5-Out, 1-4 High, Horns, 4-Out 1-In, Box inbound) and draggable players. You can add the kids' names under their numbers. |
+| **Where do I run?** | Each player's path is drawn in their colour, and the player moves along it during playback. |
+| **What do I do there?** | Standard coaching lines: solid arrow = cut, zig-zag = dribble, line with a bar = screen, dashed arrow = pass, orange arc = shot. Each action also pops up a word bubble above the player while it happens. |
+| **When do I do it?** | Plays are split into **steps**. Inside a step, players move first and then the ball moves (you can flip that per step). Playback can stop after each step so the coach can explain. |
+| **What's MY job?** | *Watch your number* fades out everyone except the chosen player and shows "Job for 3: …" for each step. |
+| **How does it all fit together?** | A previous-steps trail, a *whole play* overview (🗺) with numbered actions, and a step-by-step breakdown list. |
+| **In words, please** | Automatic descriptions using court names (wing, corner, elbow, block, top of the key), including rolls and pops after screens, plus a coach's note for each step. |
+
+## Using it
+
+### Draw mode (coach)
+1. **Setup**: choose a formation or drag players with the **Move** tool. Choose who starts with the ball and, if you like, show the defense (X's).
+2. **Draw step 1**: pick a tool and drag from a player.
+   - **Cut / Run** (C): drag a freehand path.
+   - **Dribble** (D): only the player with the ball.
+   - **Screen** (S): drag to where the screen is set. It's described as a screen *for* the nearest teammate.
+   - **Pass** (P): drag from the ball handler to a teammate, or tap one and then the other.
+   - **Shoot** (H): tap the ball handler.
+   - **Erase** (E): tap a player to clear what they do in this step.
+   - **Move** (V): in a step, drags a player in a straight line, or grabs the end of an existing path to move it.
+3. **+ Step** adds the next step. Everyone starts where they finished the step before.
+4. Add a **coach's note** to any step ("Wait for the screen!").
+
+Undo/redo (Ctrl+Z / Ctrl+Shift+Z) and autosave are always on.
+
+### Watch mode (players)
+- ▶ plays the play. ◀ / ▶▏ step through it. Choose a speed: *Slow motion*, *Learning* or *Game speed*.
+- Tap a number under **Watch your number** to highlight that player's job.
+- ⛶ goes full screen for showing the team on a TV or tablet. 🗺 shows the whole play at once.
+
+Keyboard: `Space` play/pause, `←`/`→` step, `Home` restart, `F` full screen.
+
+### Sharing
+**Share** gives you two links. The whole play is compressed into the link itself, so there's nothing to upload:
+- **For players**: opens in watch-only mode. Text it to the team.
+- **For coaches**: opens an editable copy in the other coach's own playbook.
+
+The **Playbook** keeps your plays in this browser. You can also download a play as a `.json` file and import it on another device.
+
+## Run it locally
+
+Any static file server works. ES modules don't load from `file://`, so opening `index.html` directly won't work.
+
+```bash
+npm start
+```
+
+That runs `python3 -m http.server 8000`; then open http://localhost:8000.
+
+## Put it online (GitHub Pages)
+
+In the repository go to **Settings → Pages → Build and deployment**, choose **Deploy from a branch**, then pick `main` and `/ (root)`. The app will be live at `https://<your-username>.github.io/Hoops-plays/`. On a free GitHub plan Pages needs a public repository; paid plans can publish from private repositories.
+
+## Tests
+
+```bash
+npm test
+```
+
+Uses Node's built-in test runner (Node 18+). There are no dependencies.
+
+## Project layout
+
+```
+index.html        page structure
+css/styles.css    styling (responsive: desktop, tablet, phone)
+js/app.js         state, playback loop, panels, playbook and share dialogs
+js/editor.js      mouse/touch drawing on the court
+js/model.js       play data, formations, derived positions and ball possession, plain-English descriptions
+js/animator.js    step timing and "what does the court look like at time t"
+js/render.js      SVG for the court, players, ball, coaching lines and labels
+js/geometry.js    path smoothing, simplification, zig-zags, arrowheads
+js/share.js       compress a play into a URL and back
+js/storage.js     the playbook (localStorage)
+js/samples.js     starter plays: Give and Go, Pick and Roll, Backdoor Cut, Pass and Screen Away
+tests/            unit tests for the model, animation and sharing
+```
+
+### Play format
+
+Positions are in feet on a 50 × 47 ft half court with the basket at `[25, 5.25]`. Each step stores at most one path per player plus one ball event, and everything else is worked out from that:
+
+```json
+{
+  "name": "Give and Go",
+  "ballStart": "O1",
+  "start": { "O1": [25, 30], "O2": [41, 21], "X1": [25, 25] },
+  "steps": [
+    { "note": "", "ballFirst": false,
+      "moves": { "O1": { "type": "cut", "path": [[25, 30], [28, 24], [26.5, 8]] } },
+      "ball": { "type": "pass", "to": "O1" } }
+  ]
+}
+```
+
+## Ideas for next steps
+
+- Full-court view for press breaks and transition
+- Hand-offs and "ball screen" shortcuts
+- Export a play as a video/GIF or a printable sheet
+- QR code in the share dialog for the gym whiteboard
+- Quiz mode: pause before a step and ask "where does 3 go next?"

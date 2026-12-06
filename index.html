@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hoops Plays</title>
+  <meta name="description" content="Draw basketball plays, animate them step by step, and share them with your players." />
+  <meta name="theme-color" content="#13213c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f97316' stroke='%237c2d12' stroke-width='2'/%3E%3Cpath d='M2 16h28M16 2v28M6 6c6 5 6 15 0 20M26 6c-6 5-6 15 0 20' stroke='%237c2d12' stroke-width='1.6' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-mode="edit">
+  <header class="topbar">
+    <div class="brand" aria-label="Hoops Plays">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f97316" stroke="#7c2d12" stroke-width="2"/><path d="M2 16h28M16 2v28M6 6c6 5 6 15 0 20M26 6c-6 5-6 15 0 20" stroke="#7c2d12" stroke-width="1.6" fill="none"/></svg>
+      <span>Hoops Plays</span>
+    </div>
+    <input id="playName" class="play-name" aria-label="Play name" maxlength="80" />
+    <div class="mode-switch" role="group" aria-label="Mode">
+      <button data-mode-btn="edit" aria-pressed="true">✏️ Draw</button>
+      <button data-mode-btn="watch" aria-pressed="false">▶ Watch</button>
+    </div>
+    <div class="top-actions">
+      <button id="undoBtn" class="icon-btn edit-only" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+      <button id="redoBtn" class="icon-btn edit-only" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+      <button id="libraryBtn" class="btn">📋 Playbook</button>
+      <button id="shareBtn" class="btn primary">Share</button>
+    </div>
+  </header>
+
+  <div id="readonlyBar" class="readonly-bar" hidden>
+    <span>👀 Your coach shared this play. Press <b>Play</b> and watch your number!</span>
+    <button id="copyEditBtn" class="btn small">Save a copy to my playbook</button>
+  </div>
+
+  <main class="layout">
+    <aside class="toolbar edit-only" id="toolbar" aria-label="Drawing tools"></aside>
+
+    <section class="stage" id="stage">
+      <div class="court-wrap" id="courtWrap">
+        <svg id="court" role="img" aria-label="Basketball half court with the play diagram" preserveAspectRatio="xMidYMid meet">
+          <g id="defsLayer"></g>
+          <g id="courtLayer"></g>
+          <g id="ghostLayer"></g>
+          <g id="actionLayer"></g>
+          <g id="draftLayer"></g>
+          <g id="playerLayer"></g>
+          <g id="ballLayer"></g>
+          <g id="labelLayer"></g>
+        </svg>
+        <button id="fullscreenBtn" class="fs-btn" title="Full screen (F)" aria-label="Full screen">⛶</button>
+      </div>
+
+      <div class="caption" id="caption" aria-live="polite">
+        <div class="caption-step" id="captionStep"></div>
+        <div class="caption-body">
+          <div class="caption-text" id="captionText"></div>
+          <div class="caption-note" id="captionNote"></div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <button id="restartBtn" class="icon-btn" title="Back to the start (Home)" aria-label="Back to the start">⏮</button>
+        <button id="prevBtn" class="icon-btn" title="Previous step (←)" aria-label="Previous step">◀</button>
+        <button id="playBtn" class="play-btn" title="Play / pause (Space)" aria-label="Play">▶</button>
+        <button id="nextBtn" class="icon-btn" title="Next step (→)" aria-label="Next step">▶▏</button>
+        <button id="overviewBtn" class="icon-btn" title="Show the whole play at once" aria-label="Show the whole play at once" aria-pressed="false">🗺</button>
+        <input type="range" id="scrubber" min="0" max="1000" value="0" aria-label="Play position" />
+        <label class="field">Speed
+          <select id="speedSel">
+            <option value="0.4">Slow motion</option>
+            <option value="0.7" selected>Learning</option>
+            <option value="1">Game speed</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="pauseEach" checked /> Stop after each step</label>
+        <label class="check"><input type="checkbox" id="loopChk" /> Loop</label>
+      </div>
+
+      <nav class="timeline" id="timeline" aria-label="Steps"></nav>
+    </section>
+
+    <aside class="panel" id="panel"></aside>
+  </main>
+
+  <dialog id="libraryDlg" class="dlg">
+    <form method="dialog" class="dlg-head"><h2>Your playbook</h2><button class="icon-btn" aria-label="Close">✕</button></form>
+    <p class="muted">Plays are saved in this browser. Use <b>Share</b> to send one to players or another coach.</p>
+    <div class="lib-actions">
+      <button id="newPlayBtn" class="btn primary">+ New play</button>
+      <button id="importBtn" class="btn">Import file…</button>
+      <button id="exportBtn" class="btn">Download this play</button>
+      <button id="samplesBtn" class="btn">Add sample plays</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden />
+    </div>
+    <ul id="libraryList" class="lib-list"></ul>
+  </dialog>
+
+  <dialog id="shareDlg" class="dlg">
+    <form method="dialog" class="dlg-head"><h2>Share “<span id="shareName"></span>”</h2><button class="icon-btn" aria-label="Close">✕</button></form>
+    <p class="muted">The whole play is packed into the link — no accounts or uploads. Paste it in a team text, email or chat.</p>
+    <div class="share-row">
+      <div><b>For players</b> <span class="muted">— watch only, big play button</span></div>
+      <div class="copy-row"><input id="watchLinkInput" readonly /><button class="btn primary" data-copy="watchLinkInput">Copy</button></div>
+    </div>
+    <div class="share-row">
+      <div><b>For coaches</b> <span class="muted">— opens an editable copy</span></div>
+      <div class="copy-row"><input id="editLinkInput" readonly /><button class="btn" data-copy="editLinkInput">Copy</button></div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
