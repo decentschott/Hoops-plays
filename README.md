@@ -42,12 +42,22 @@ Undo/redo (Ctrl+Z / Ctrl+Shift+Z) and autosave are always on.
 
 Keyboard: `Space` play/pause, `←`/`→` step, `Home` restart, `F` full screen.
 
-### Sharing
-**Share** gives you two links. The whole play is compressed into the link itself, so there's nothing to upload:
-- **For players**: opens in watch-only mode. Text it to the team.
-- **For coaches**: opens an editable copy in the other coach's own playbook.
+### Playbooks: save groups of plays and send them
 
-The **Playbook** keeps your plays in this browser. You can also download a play as a `.json` file and import it on another device.
+Open **📋 Playbooks** and click **+ New playbook** to make one, for example "U10 Offense" or "Inbounds". Add plays to it and use ↑ ↓ to set their order. A play can be in more than one playbook.
+
+There are four ways to send a single play or a whole playbook. All of them are under **Share**, or **Share playbook** in the Playbooks window:
+
+| Way | Best for | What the other person gets |
+| --- | --- | --- |
+| **Player link** | Team text or group chat | A watch-only view. For a playbook, a play picker with ◀ ▶ buttons. "Watch your number" stays on as they switch plays. |
+| **Coach link** | Assistant coaches | Their own editable copy of the play or the whole playbook, saved in their browser. |
+| **File** (`.playbook.json` / `.play.json`) | Email, AirDrop, backups, very large playbooks | On phones it opens the share sheet; on computers it downloads the file. The other person opens it with **Playbooks → Import file…**. |
+| **Print / PDF** | Paper copies, binders, the gym wall | A cover page listing the plays, then one page per play with a whole-play diagram and a small diagram for every step. Choose "Save as PDF" in the print dialog to get a file. |
+
+How it works:
+- No server is involved. The whole play or playbook is compressed into the link itself. A 3–4 play playbook makes a link of about 1,500 characters. If a link goes over about 4,000 characters, the app warns you, because some SMS apps cut long links off. In that case, send the file instead.
+- Your plays and playbooks are saved in the browser you made them in. To move them to another device or keep a backup, use **Back up all plays** (in *All plays*). It saves every play as one file that you can import anywhere.
 
 ## Run it locally
 

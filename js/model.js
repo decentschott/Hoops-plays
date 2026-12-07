@@ -245,6 +245,36 @@ export function describeStep(play, ds) {
   return ds.ballFirst ? [...ballLines, ...moveLines] : [...moveLines, ...ballLines];
 }
 
+// ---------- Playbooks ----------
+
+export const BOOK_FORMAT = 'hoops-plays/playbook';
+
+/** A playbook ready to send: name, notes and full copies of its plays. */
+export function bookExport(name, notes, plays) {
+  return { format: BOOK_FORMAT, v: 1, name, notes: notes || '', plays: plays.map(({ id, ...p }) => p) };
+}
+
+/** Cleans up a playbook from a link or file. */
+export function normalizeBook(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.plays)) throw new Error('Not a playbook');
+  const plays = [];
+  for (const p of raw.plays.slice(0, 150)) {
+    try {
+      plays.push(normalizePlay(p));
+    } catch {
+      /* skip anything that isn't a play */
+    }
+  }
+  if (!plays.length) throw new Error('Empty playbook');
+  return { name: str(raw.name, 80) || 'Playbook', notes: str(raw.notes, 2000), plays };
+}
+
+/** Reads an imported file: either one play or a whole playbook. */
+export function parseImport(raw) {
+  if (raw && Array.isArray(raw.plays)) return { kind: 'book', book: normalizeBook(raw) };
+  return { kind: 'play', play: normalizePlay(raw) };
+}
+
 // ---------- Validation for plays coming from links / files ----------
 
 const num = (v, lo, hi, d) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : d);

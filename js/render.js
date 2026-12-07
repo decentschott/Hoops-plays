@@ -11,10 +11,10 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function courtMarkup() {
   const { rim } = COURT;
   return `
-  <rect x="-5" y="-6" width="60" height="55" fill="#33415c" rx="1.5"/>
-  <rect x="0" y="0" width="50" height="47" fill="url(#wood)"/>
-  <rect x="19" y="0" width="12" height="19" fill="#1e3a8a" opacity="0.82"/>
-  <g fill="none" stroke="${LINE}" stroke-width="0.2">
+  <rect class="court-oob" x="-5" y="-6" width="60" height="55" fill="#33415c" rx="1.5"/>
+  <rect class="court-floor" x="0" y="0" width="50" height="47" fill="url(#wood)"/>
+  <rect class="court-paint" x="19" y="0" width="12" height="19" fill="#1e3a8a" opacity="0.82"/>
+  <g class="court-lines" fill="none" stroke="${LINE}" stroke-width="0.2">
     <rect x="0" y="0" width="50" height="47"/>
     <rect x="19" y="0" width="12" height="19"/>
     <path d="M19 19 A6 6 0 0 0 31 19"/>
@@ -24,8 +24,8 @@ export function courtMarkup() {
     <path d="M19 47 A6 6 0 0 1 31 47"/>
     <path d="M18.3 7 h0.7 M31 7 h0.7 M18.3 11 h0.7 M31 11 h0.7 M18.3 14 h0.7 M31 14 h0.7"/>
   </g>
-  <line x1="22" y1="4" x2="28" y2="4" stroke="#f8fafc" stroke-width="0.45" stroke-linecap="round"/>
-  <line x1="25" y1="4" x2="25" y2="${rim[1] - 0.75}" stroke="#f8fafc" stroke-width="0.25"/>
+  <line class="court-board" x1="22" y1="4" x2="28" y2="4" stroke="#f8fafc" stroke-width="0.45" stroke-linecap="round"/>
+  <line class="court-board" x1="25" y1="4" x2="25" y2="${rim[1] - 0.75}" stroke="#f8fafc" stroke-width="0.25"/>
   <circle cx="${rim[0]}" cy="${rim[1]}" r="0.75" fill="none" stroke="#f97316" stroke-width="0.28"/>
   <text x="25" y="-3.6" class="court-note">BASELINE</text>
   <text x="25" y="48.6" class="court-note">HALF COURT</text>`;

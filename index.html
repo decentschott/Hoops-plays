@@ -23,14 +23,19 @@
     <div class="top-actions">
       <button id="undoBtn" class="icon-btn edit-only" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
       <button id="redoBtn" class="icon-btn edit-only" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
-      <button id="libraryBtn" class="btn">📋 Playbook</button>
+      <button id="libraryBtn" class="btn">📋 Playbooks</button>
       <button id="shareBtn" class="btn primary">Share</button>
     </div>
   </header>
 
   <div id="readonlyBar" class="readonly-bar" hidden>
-    <span>👀 Your coach shared this play. Press <b>Play</b> and watch your number!</span>
-    <button id="copyEditBtn" class="btn small">Save a copy to my playbook</button>
+    <span id="readonlyMsg">👀 Your coach shared this play. Press <b>Play</b> and watch your number!</span>
+    <span id="bookNav" class="book-nav" hidden>
+      <button id="bookPrev" class="icon-btn small" aria-label="Previous play">◀</button>
+      <select id="bookPlaySel" aria-label="Choose a play"></select>
+      <button id="bookNext" class="icon-btn small" aria-label="Next play">▶</button>
+    </span>
+    <button id="copyEditBtn" class="btn small">Save a copy</button>
   </div>
 
   <main class="layout">
@@ -83,29 +88,34 @@
     <aside class="panel" id="panel"></aside>
   </main>
 
-  <dialog id="libraryDlg" class="dlg">
-    <form method="dialog" class="dlg-head"><h2>Your playbook</h2><button class="icon-btn" aria-label="Close">✕</button></form>
-    <p class="muted">Plays are saved in this browser. Use <b>Share</b> to send one to players or another coach.</p>
-    <div class="lib-actions">
-      <button id="newPlayBtn" class="btn primary">+ New play</button>
-      <button id="importBtn" class="btn">Import file…</button>
-      <button id="exportBtn" class="btn">Download this play</button>
-      <button id="samplesBtn" class="btn">Add sample plays</button>
-      <input type="file" id="importFile" accept="application/json,.json" hidden />
+  <dialog id="libraryDlg" class="dlg wide">
+    <form method="dialog" class="dlg-head"><h2>Plays &amp; playbooks</h2><button class="icon-btn" aria-label="Close">✕</button></form>
+    <div class="book-bar">
+      <label class="field">Show
+        <select id="bookSel" aria-label="Playbook"></select>
+      </label>
+      <button id="newBookBtn" class="btn small">+ New playbook</button>
     </div>
-    <ul id="libraryList" class="lib-list"></ul>
+    <div id="bookActions" class="lib-actions"></div>
+    <div id="libraryList"></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
   </dialog>
 
   <dialog id="shareDlg" class="dlg">
     <form method="dialog" class="dlg-head"><h2>Share “<span id="shareName"></span>”</h2><button class="icon-btn" aria-label="Close">✕</button></form>
-    <p class="muted">The whole play is packed into the link — no accounts or uploads. Paste it in a team text, email or chat.</p>
+    <p class="muted" id="shareIntro">Everything is packed into the link — no accounts or uploads. Paste it in a team text, email or chat.</p>
     <div class="share-row">
       <div><b>For players</b> <span class="muted">— watch only, big play button</span></div>
       <div class="copy-row"><input id="watchLinkInput" readonly /><button class="btn primary" data-copy="watchLinkInput">Copy</button></div>
     </div>
     <div class="share-row">
-      <div><b>For coaches</b> <span class="muted">— opens an editable copy</span></div>
+      <div><b>For coaches</b> <span class="muted">— gets their own copy to edit</span></div>
       <div class="copy-row"><input id="editLinkInput" readonly /><button class="btn" data-copy="editLinkInput">Copy</button></div>
+    </div>
+    <p id="shareWarn" class="share-warn" hidden></p>
+    <div class="share-row">
+      <div><b>As a file</b> <span class="muted">— for email, AirDrop or a backup. Open it with <i>Import file</i>.</span></div>
+      <div class="btn-wrap"><button id="sendFileBtn" class="btn">📎 Send / save file</button><button id="printShareBtn" class="btn">🖨 Print or save as PDF</button></div>
     </div>
   </dialog>
 

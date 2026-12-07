@@ -2,14 +2,15 @@
 
 import {
   FORMATIONS, OFFENSE, colorOf, createPlay, derive, describeStep, applyFormation,
-  isDefense, newId, newStep, normalizePlay, playerLabel, visibleIds,
+  bookExport, isDefense, newId, newStep, parseImport, playerLabel, visibleIds,
 } from './model.js';
 import { buildSchedule, frameAt, locate } from './animator.js';
 import {
   VIEWBOX, ballMarkup, courtMarkup, defsMarkup, labelsMarkup, playersMarkup, scoreMarkup, stepLinesMarkup,
 } from './render.js';
 import { TOOLS, installEditor } from './editor.js';
-import { decodePlay, editLink, watchLink } from './share.js';
+import { decodeBook, decodePlay, encodeBook, encodePlay, makeLink } from './share.js';
+import { printPlays } from './print.js';
 import * as store from './storage.js';
 import { samplePlays } from './samples.js';
 
@@ -26,6 +27,7 @@ const state = {
   play: null,
   mode: 'edit', // 'edit' | 'watch'
   readonly: false, // opened from a player link
+  book: null, // read-only playbook being watched: {name, notes, plays, index}
   setup: false, // edit mode: showing the starting formation
   time: 0, // seconds into the play (at 1x)
   playing: false,
@@ -52,13 +54,13 @@ function recompute() {
   state.time = Math.min(state.time, sched.total);
 }
 
-function loadPlay(play, { mode } = {}) {
+function loadPlay(play, { mode, keepHighlight } = {}) {
   pause();
   state.play = play;
   undoStack.length = redoStack.length = 0;
   state.time = 0;
   state.overview = false;
-  state.highlight = null;
+  if (!keepHighlight) state.highlight = null;
   if (mode) state.mode = mode;
   state.setup = state.mode === 'edit' && play.steps.length === 0;
   recompute();
@@ -509,6 +511,7 @@ function renderModeBits() {
   document.body.classList.toggle('readonly', state.readonly);
   document.querySelectorAll('[data-mode-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modeBtn === state.mode)));
   $('#readonlyBar').hidden = !state.readonly;
+  if (state.readonly) renderReadonlyBar();
   const nameInput = $('#playName');
   if (document.activeElement !== nameInput) nameInput.value = state.play.name;
   nameInput.readOnly = state.readonly;
@@ -710,25 +713,146 @@ function wireKeys() {
   });
 }
 
-// ---------- Playbook, import/export, sharing ----------
+// ---------- Plays, playbooks, import/export, sharing ----------
+
+let libView = ''; // '' = all plays, otherwise a playbook id
+const slug = (name) => (name || 'play').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'play';
+const stepCount = (p) => `${p.steps.length} step${p.steps.length === 1 ? '' : 's'}`;
+
+function playRow(p, buttons) {
+  return `<li class="${p.id === state.play.id ? 'current' : ''}">${buttons.before || ''}
+    <button class="lib-open" data-open="${p.id}"><b>${esc(p.name)}</b><span class="muted">${stepCount(p)}</span></button>
+    ${buttons.after || ''}</li>`;
+}
 
 function renderLibrary() {
-  const list = store.listPlays();
-  $('#libraryList').innerHTML = list.length
-    ? list
-        .map(
-          (p) => `<li class="${p.id === state.play.id ? 'current' : ''}">
-        <button class="lib-open" data-open="${p.id}"><b>${esc(p.name)}</b><span class="muted">${p.steps.length} step${p.steps.length === 1 ? '' : 's'} · ${new Date(p.updated).toLocaleDateString()}</span></button>
-        <button class="icon-btn small" data-delete="${p.id}" aria-label="Delete ${esc(p.name)}">🗑</button></li>`,
-        )
-        .join('')
-    : '<li class="muted">No plays yet.</li>';
+  const books = store.listBooks();
+  if (libView && !store.getBook(libView)) libView = '';
+  const all = store.listPlays();
+  $('#bookSel').innerHTML =
+    `<option value="">All plays (${all.length})</option>` +
+    books.map((b) => `<option value="${b.id}" ${b.id === libView ? 'selected' : ''}>📒 ${esc(b.name)} (${b.playIds.length})</option>`).join('');
+  const actions = $('#bookActions');
+  const list = $('#libraryList');
+
+  if (!libView) {
+    actions.innerHTML = `
+      <button class="btn primary" data-act="new-play">+ New play</button>
+      <button class="btn" data-act="import">Import file…</button>
+      <button class="btn" data-act="backup" ${all.length ? '' : 'disabled'}>Back up all plays</button>
+      <button class="btn" data-act="samples">Add sample plays</button>`;
+    const del = (p) => `<button class="icon-btn small" data-delete="${p.id}" aria-label="Delete ${esc(p.name)}">🗑</button>`;
+    list.innerHTML =
+      (books.length ? '' : '<p class="muted">Tip: make a <b>playbook</b> to group plays (like “Inbounds” or “U10 Offense”) and send them all at once.</p>') +
+      (all.length ? `<ul class="lib-list">${all.map((p) => playRow(p, { after: del(p) })).join('')}</ul>` : '<p class="muted">No plays yet.</p>');
+    return;
+  }
+
+  const book = store.getBook(libView);
+  const plays = store.bookPlays(book);
+  const others = all.filter((p) => !book.playIds.includes(p.id));
+  actions.innerHTML = `
+    <input class="book-name" id="bookNameInput" value="${esc(book.name)}" aria-label="Playbook name" maxlength="80" />
+    <button class="btn primary" data-act="share-book" ${plays.length ? '' : 'disabled'}>Share playbook</button>
+    <button class="btn" data-act="print-book" ${plays.length ? '' : 'disabled'}>🖨 Print / PDF</button>
+    <button class="btn danger" data-act="delete-book">Delete playbook</button>`;
+  const inBook = plays
+    .map((p, i) =>
+      playRow(p, {
+        before: `<span class="order">${i + 1}</span>`,
+        after: `<button class="icon-btn small" data-up="${p.id}" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+          <button class="icon-btn small" data-down="${p.id}" ${i === plays.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+          <button class="btn small" data-remove="${p.id}">Take out</button>`,
+      }),
+    )
+    .join('');
+  const addable = others.map((p) => playRow(p, { after: `<button class="btn small" data-add-play="${p.id}">+ Add</button>` })).join('');
+  list.innerHTML = `
+    <h3 class="lib-section-title">In this playbook (${plays.length})</h3>
+    ${plays.length ? `<ul class="lib-list">${inBook}</ul>` : '<p class="muted">Empty so far. Add plays from the list below.</p>'}
+    ${others.length ? `<h3 class="lib-section-title">Add plays</h3><ul class="lib-list">${addable}</ul>` : ''}`;
 }
 
 function openInEditor(play) {
   state.readonly = false;
+  state.book = null;
   store.savePlay(play);
   loadPlay(play, { mode: 'edit' });
+}
+
+/** Saves a received playbook's plays (as new copies) and creates the playbook. */
+function importBook(book) {
+  const ids = book.plays.map((p) => {
+    const copy = { ...structuredClone(p), id: newId() };
+    store.savePlay(copy);
+    return copy.id;
+  });
+  const created = { id: newId(), name: book.name, notes: book.notes, playIds: ids };
+  store.saveBook(created);
+  return created;
+}
+
+function download(text, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// What the share dialog is sharing: {kind: 'play', name, play} or {kind: 'book', name, notes, plays}
+let shareCtx = null;
+
+async function openShare(ctx) {
+  shareCtx = ctx;
+  $('#shareName').textContent = ctx.name;
+  const base = location.href.split('#')[0];
+  let watch;
+  let edit;
+  if (ctx.kind === 'play') {
+    const code = await encodePlay(ctx.play);
+    watch = makeLink('v', code, base);
+    edit = makeLink('e', code, base);
+    $('#shareIntro').textContent = 'Everything is packed into the link — no accounts or uploads. Paste it in a team text, email or chat.';
+  } else {
+    const code = await encodeBook(bookExport(ctx.name, ctx.notes, ctx.plays));
+    watch = makeLink('b', code, base);
+    edit = makeLink('be', code, base);
+    $('#shareIntro').textContent = `All ${ctx.plays.length} plays are packed into one link. Players can flip between them; coaches get the whole playbook.`;
+  }
+  $('#watchLinkInput').value = watch;
+  $('#editLinkInput').value = edit;
+  const warn = $('#shareWarn');
+  warn.hidden = watch.length < 4000;
+  warn.textContent = `This is a long link (${watch.length.toLocaleString()} characters). Email and most chat apps handle it fine, but some text-message apps cut long links off. If someone can't open it, send the file instead or split it into smaller playbooks.`;
+  $('#shareDlg').showModal();
+}
+
+async function sendFile(ctx) {
+  const isBook = ctx.kind === 'book';
+  const data = isBook ? bookExport(ctx.name, ctx.notes, ctx.plays) : (({ id, ...p }) => p)(ctx.play);
+  const filename = slug(ctx.name) + (isBook ? '.playbook.json' : '.play.json');
+  const text = JSON.stringify(data, null, 1);
+  const file = new File([text], filename, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: ctx.name });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  download(text, filename);
+  toast(`Saved <b>${esc(filename)}</b>. Attach it to an email or message — the other person opens it with <b>Import file</b>.`);
+}
+
+function printCtx(ctx) {
+  if (ctx.kind === 'play') printPlays({ title: ctx.name, plays: [ctx.play], cover: false });
+  else printPlays({ title: ctx.name, notes: ctx.notes, plays: ctx.plays });
+}
+
+function bookCtx(book) {
+  return { kind: 'book', name: book.name, notes: book.notes, plays: store.bookPlays(book) };
 }
 
 function wireDialogs() {
@@ -737,18 +861,50 @@ function wireDialogs() {
     renderLibrary();
     lib.showModal();
   });
-  $('#libraryList').addEventListener('click', (e) => {
-    const open = e.target.closest('[data-open]');
-    const del = e.target.closest('[data-delete]');
-    if (open) {
-      const p = store.getPlay(open.dataset.open);
+  $('#bookSel').addEventListener('change', (e) => {
+    libView = e.target.value;
+    renderLibrary();
+  });
+  $('#newBookBtn').addEventListener('click', () => {
+    const book = { id: newId(), name: 'New playbook', notes: '', playIds: [] };
+    store.saveBook(book);
+    libView = book.id;
+    renderLibrary();
+    $('#bookNameInput').select();
+  });
+
+  lib.addEventListener('input', (e) => {
+    if (e.target.id !== 'bookNameInput') return;
+    const book = store.getBook(libView);
+    book.name = e.target.value.trim() || 'Playbook';
+    store.saveBook(book);
+  });
+  lib.addEventListener('change', (e) => {
+    if (e.target.id === 'bookNameInput') renderLibrary();
+  });
+
+  lib.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const book = libView ? store.getBook(libView) : null;
+    const moveInBook = (id, delta) => {
+      const i = book.playIds.indexOf(id);
+      const j = i + delta;
+      if (i < 0 || j < 0 || j >= book.playIds.length) return;
+      [book.playIds[i], book.playIds[j]] = [book.playIds[j], book.playIds[i]];
+      store.saveBook(book);
+      renderLibrary();
+    };
+
+    if (b.dataset.open) {
+      const p = store.getPlay(b.dataset.open);
       if (p) {
         loadPlay(p, { mode: state.mode });
         lib.close();
       }
-    } else if (del) {
-      const p = store.getPlay(del.dataset.delete);
-      if (p && confirm(`Delete “${p.name}” from your playbook?`)) {
+    } else if (b.dataset.delete) {
+      const p = store.getPlay(b.dataset.delete);
+      if (p && confirm(`Delete “${p.name}”? It will also be taken out of any playbooks.`)) {
         store.deletePlay(p.id);
         if (p.id === state.play.id) {
           const next = store.listPlays()[0] || createPlay();
@@ -757,51 +913,80 @@ function wireDialogs() {
         }
         renderLibrary();
       }
+    } else if (b.dataset.up) moveInBook(b.dataset.up, -1);
+    else if (b.dataset.down) moveInBook(b.dataset.down, 1);
+    else if (b.dataset.remove) {
+      book.playIds = book.playIds.filter((id) => id !== b.dataset.remove);
+      store.saveBook(book);
+      renderLibrary();
+    } else if (b.dataset.addPlay) {
+      book.playIds.push(b.dataset.addPlay);
+      store.saveBook(book);
+      renderLibrary();
+    } else if (b.dataset.act) {
+      switch (b.dataset.act) {
+        case 'new-play':
+          openInEditor(createPlay('five-out', 'New Play'));
+          lib.close();
+          $('#playName').select();
+          toast('New play! Name it, set up your players, then draw step 1.');
+          break;
+        case 'import':
+          $('#importFile').click();
+          break;
+        case 'samples':
+          samplePlays().forEach((p) => store.savePlay(p));
+          renderLibrary();
+          toast('Sample plays added.');
+          break;
+        case 'backup':
+          sendFile({ kind: 'book', name: 'All my plays', notes: '', plays: store.listPlays() });
+          break;
+        case 'share-book':
+          openShare(bookCtx(book));
+          break;
+        case 'print-book':
+          printCtx(bookCtx(book));
+          break;
+        case 'delete-book':
+          if (confirm(`Delete the playbook “${book.name}”? The plays themselves are kept.`)) {
+            store.deleteBook(book.id);
+            libView = '';
+            renderLibrary();
+          }
+          break;
+      }
     }
   });
-  $('#newPlayBtn').addEventListener('click', () => {
-    openInEditor(createPlay('five-out', 'New Play'));
-    lib.close();
-    $('#playName').select();
-    toast('New play! Name it, set up your players, then draw step 1.');
-  });
-  $('#samplesBtn').addEventListener('click', () => {
-    samplePlays().forEach((p) => store.savePlay(p));
-    renderLibrary();
-    toast('Sample plays added.');
-  });
-  $('#exportBtn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state.play, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = (state.play.name || 'play').replace(/[^\w-]+/g, '-').toLowerCase() + '.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
-  $('#importBtn').addEventListener('click', () => $('#importFile').click());
+
   $('#importFile').addEventListener('change', async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    let parsed;
     try {
-      const play = normalizePlay(JSON.parse(await file.text()));
+      parsed = parseImport(JSON.parse(await file.text()));
+    } catch {
+      toast('That file is not a Hoops Plays play or playbook.');
+      return;
+    }
+    if (parsed.kind === 'book') {
+      const created = importBook(parsed.book);
+      libView = created.id;
+      renderLibrary();
+      if (!lib.open) lib.showModal();
+      toast(`Imported the playbook “${esc(created.name)}” (${created.playIds.length} plays).`);
+    } else {
+      const play = parsed.play;
       play.id = newId();
       openInEditor(play);
       lib.close();
       toast(`Imported “${esc(play.name)}”.`);
-    } catch {
-      toast('That file is not a Hoops Plays play.');
     }
   });
 
   const share = $('#shareDlg');
-  $('#shareBtn').addEventListener('click', async () => {
-    $('#shareName').textContent = state.play.name;
-    const base = location.href.split('#')[0];
-    $('#watchLinkInput').value = await watchLink(state.play, base);
-    $('#editLinkInput').value = await editLink(state.play, base);
-    share.showModal();
-  });
+  $('#shareBtn').addEventListener('click', () => openShare({ kind: 'play', name: state.play.name, play: state.play }));
   share.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-copy]');
     if (!b) return;
@@ -815,14 +1000,50 @@ function wireDialogs() {
     b.textContent = 'Copied!';
     setTimeout(() => (b.textContent = 'Copy'), 1500);
   });
+  $('#sendFileBtn').addEventListener('click', () => shareCtx && sendFile(shareCtx));
+  $('#printShareBtn').addEventListener('click', () => shareCtx && printCtx(shareCtx));
 
+  // Read-only views (opened from a player link)
   $('#copyEditBtn').addEventListener('click', () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (state.book) {
+      const created = importBook(state.book);
+      state.readonly = false;
+      state.book = null;
+      openInEditor(store.getPlay(created.playIds[0]));
+      libView = created.id;
+      toast(`Saved the playbook “${esc(created.name)}”. Find it under <b>Playbooks</b>.`);
+      return;
+    }
     const p = structuredClone(state.play);
     p.id = newId();
-    history.replaceState(null, '', location.pathname + location.search);
     openInEditor(p);
-    toast('Saved to your playbook. You can edit it now.');
+    toast('Saved to your plays. You can edit it now.');
   });
+  const showBookPlay = (i) => {
+    const book = state.book;
+    if (!book) return;
+    book.index = Math.max(0, Math.min(book.plays.length - 1, i));
+    loadPlay(book.plays[book.index], { mode: 'watch', keepHighlight: true });
+  };
+  $('#bookPlaySel').addEventListener('change', (e) => showBookPlay(Number(e.target.value)));
+  $('#bookPrev').addEventListener('click', () => showBookPlay(state.book.index - 1));
+  $('#bookNext').addEventListener('click', () => showBookPlay(state.book.index + 1));
+}
+
+function renderReadonlyBar() {
+  const book = state.book;
+  $('#bookNav').hidden = !book;
+  if (book) {
+    $('#readonlyMsg').innerHTML = `📒 <b>${esc(book.name)}</b> — pick a play, press <b>Play</b> and watch your number!`;
+    $('#bookPlaySel').innerHTML = book.plays.map((p, i) => `<option value="${i}" ${i === book.index ? 'selected' : ''}>${i + 1}. ${esc(p.name)}</option>`).join('');
+    $('#bookPrev').disabled = book.index === 0;
+    $('#bookNext').disabled = book.index === book.plays.length - 1;
+    $('#copyEditBtn').textContent = 'Save this playbook';
+  } else {
+    $('#readonlyMsg').innerHTML = '👀 Your coach shared this play. Press <b>Play</b> and watch your number!';
+    $('#copyEditBtn').textContent = 'Save a copy';
+  }
 }
 
 // ---------- Start-up ----------
@@ -830,23 +1051,40 @@ function wireDialogs() {
 async function start() {
   wire();
   const hash = new URLSearchParams(location.hash.slice(1));
-  const code = hash.get('v') || hash.get('e');
-  if (code) {
-    try {
-      const play = await decodePlay(code);
-      play.id = newId();
-      if (hash.get('v')) {
-        state.readonly = true;
-        loadPlay(play, { mode: 'watch' });
-        return;
-      }
-      history.replaceState(null, '', location.pathname + location.search);
-      openInEditor(play);
-      toast(`“${esc(play.name)}” was added to your playbook.`);
+  const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
+  try {
+    if (hash.get('v')) {
+      state.readonly = true;
+      loadPlay({ ...(await decodePlay(hash.get('v'))), id: newId() }, { mode: 'watch' });
       return;
-    } catch {
-      toast('That play link looks broken or incomplete.');
     }
+    if (hash.get('e')) {
+      const play = { ...(await decodePlay(hash.get('e'))), id: newId() };
+      clearHash();
+      openInEditor(play);
+      toast(`“${esc(play.name)}” was added to your plays.`);
+      return;
+    }
+    if (hash.get('b')) {
+      const book = await decodeBook(hash.get('b'));
+      state.readonly = true;
+      state.book = { ...book, index: 0 };
+      loadPlay(book.plays[0], { mode: 'watch' });
+      return;
+    }
+    if (hash.get('be')) {
+      const created = importBook(await decodeBook(hash.get('be')));
+      clearHash();
+      openInEditor(store.getPlay(created.playIds[0]));
+      libView = created.id;
+      renderLibrary();
+      $('#libraryDlg').showModal();
+      toast(`The playbook “${esc(created.name)}” was added (${created.playIds.length} plays).`);
+      return;
+    }
+  } catch {
+    clearHash();
+    toast('That link looks broken or incomplete.');
   }
   if (store.isEmpty()) {
     const samples = samplePlays();

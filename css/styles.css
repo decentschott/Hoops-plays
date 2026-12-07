@@ -244,3 +244,40 @@ body[data-mode="edit"]:not(.readonly) #court { cursor: crosshair; }
   .brand span { display: none; }
   .top-actions { margin-left: 0; }
 }
+
+/* ---------- Playbooks ---------- */
+.dlg.wide { width: min(680px, calc(100vw - 24px)); }
+.book-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.book-bar select { min-width: 200px; font-weight: 700; }
+.book-name { flex: 1 1 220px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-weight: 800; font-size: 1rem; }
+.lib-section-title { margin: 14px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; }
+.lib-list .order { display: inline-grid; place-items: center; width: 24px; color: var(--muted); font-weight: 800; flex: none; }
+.share-warn { background: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 8px 10px; font-size: 0.9rem; }
+.book-nav { display: inline-flex; align-items: center; gap: 6px; }
+.book-nav select { border: 1px solid #fed7aa; border-radius: 8px; padding: 5px 8px; font-weight: 700; background: #fff; max-width: 60vw; }
+
+/* ---------- Printing ---------- */
+#printArea { display: none; }
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff; display: block; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block; color: #000; }
+  .print-cover, .print-play { break-after: page; }
+  .print-cover h1 { font-size: 30pt; margin: 30mm 0 6mm; }
+  .print-play h1 { font-size: 20pt; margin: 0 0 2mm; }
+  .print-notes { font-size: 11pt; margin: 0 0 4mm; }
+  .print-whole { width: 50%; margin: 0 auto 4mm; text-align: center; }
+  .print-whole p { margin: 1mm 0 0; font-size: 9pt; }
+  .print-steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+  .print-step { margin: 0; break-inside: avoid; font-size: 9pt; }
+  .print-step figcaption b { display: block; margin-top: 1mm; }
+  .print-court { width: 100%; height: auto; display: block; }
+  .print-court .court-oob { fill: #fff; }
+  .print-court .court-floor { fill: #fbf3e6; }
+  .print-court .court-paint { fill: #e2e8f0; opacity: 1; }
+  .print-court .court-lines, .print-court .court-board { stroke: #64748b; }
+  .print-court .court-note { fill: #94a3b8; }
+  .dot { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-court { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
