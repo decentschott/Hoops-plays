@@ -6,7 +6,7 @@ import {
 } from './model.js';
 import { buildSchedule, frameAt, locate } from './animator.js';
 import {
-  VIEWBOX, ballMarkup, courtMarkup, defsMarkup, labelsMarkup, playersMarkup, scoreMarkup, stepLinesMarkup,
+  VIEWBOX, ballMarkup, courtMarkup, matchupMarkup, defsMarkup, labelsMarkup, playersMarkup, scoreMarkup, stepLinesMarkup,
 } from './render.js';
 import { TOOLS, installEditor } from './editor.js';
 import { decodeBook, decodePlay, encodeBook, encodePlay, makeLink } from './share.js';
@@ -244,6 +244,7 @@ function renderStage() {
 
   if (state.setup || !derived.steps.length) {
     positions = play.start;
+    if (play.showDefense && state.mode === 'edit') ghost = matchupMarkup(play, positions);
     const h = play.ballStart;
     ball = h ? { pos: [positions[h][0] + 1, positions[h][1] - 0.9], scale: 1, visible: true } : null;
   } else if (state.overview) {
@@ -464,6 +465,10 @@ function setupPanel(play) {
       <label class="field-col">Ball starts with <select id="ballStartSel">${ballOpts}</select></label>
       <label class="check"><input type="checkbox" id="showDefChk" ${play.showDefense ? 'checked' : ''}/> Show defense (X's)</label>
     </section>
+    ${play.showDefense ? `<section>
+      <label class="check"><input type="checkbox" id="autoDefChk" ${play.autoDefense !== false ? 'checked' : ''}/><span>Defenders follow their player automatically</span></label>
+      <p class="muted small">Each X guards the player the dotted line points to. Drag an X next to someone to switch who they guard. A defender who runs into a screen gets stuck. Draw a path for a defender in any step to move them yourself.</p>
+    </section>` : ''}
     <section><h4>Player names <span class="muted">(optional)</span></h4><div class="names">${names}</div></section>
     <section><label class="field-col">About this play <textarea id="playNotes" rows="3" placeholder="e.g. Use against man-to-man. Run it after a timeout.">${esc(play.notes)}</textarea></label></section>
     <section>${derived.steps.length
@@ -476,6 +481,7 @@ function stepPanel(play, i) {
   const step = play.steps[i];
   const items = [];
   for (const id of Object.keys(ds.moves)) {
+    if (ds.moves[id].auto) continue;
     const d = describeStep(play, { ...ds, moves: { [id]: ds.moves[id] }, ball: null })[0];
     items.push({ id, text: isDefense(id) ? `${playerLabel(play, id)} moves` : d.text, del: `move:${id}` });
   }
@@ -491,6 +497,12 @@ function stepPanel(play, i) {
         .join('')}</ul>`
     : `<p class="muted">Nothing happens yet. Pick a tool on the left, then drag from a player.</p>`;
   const holder = ds.startHolder ? playerLabel(play, ds.startHolder) : 'nobody';
+  const autoX = Object.keys(ds.moves).filter((k) => ds.moves[k].auto);
+  const screenedX = Object.keys(ds.screened || {});
+  const autoNote = autoX.length || screenedX.length
+    ? `<p class="muted small">${autoX.length ? `Following their player: ${autoX.map((x) => playerLabel(play, x)).join(', ')}. ` : ''}${
+        screenedX.length ? `<b>Screened:</b> ${screenedX.map((x) => playerLabel(play, x)).join(', ')}.` : ''}</p>`
+    : '';
   return `
     <section class="step-head"><h3>Step ${i + 1} <span class="muted">of ${derived.steps.length}</span></h3>
       <div class="btn-wrap">
@@ -500,7 +512,7 @@ function stepPanel(play, i) {
         <button class="btn small" data-move-step="1" ${i === derived.steps.length - 1 ? 'disabled' : ''} title="Move this step later">Later ▶</button>
         <button class="btn small danger" data-delstep="1">Delete step</button>
       </div></section>
-    <section><h4>What happens</h4>${list}<p class="muted small">Ball is with <b>${esc(holder)}</b> at the start of this step.</p></section>
+    <section><h4>What happens</h4>${list}<p class="muted small">Ball is with <b>${esc(holder)}</b> at the start of this step.</p>${autoNote}</section>
     ${ds.ball ? `<section><label class="check"><input type="checkbox" id="ballFirstChk" ${step.ballFirst ? 'checked' : ''}/><span>The ${ds.ball.type === 'pass' ? 'pass' : 'shot'} happens <b>before</b> players move</span></label></section>` : ''}
     <section><label class="field-col">Coach's note for this step
       <textarea id="stepNote" rows="3" placeholder="e.g. Wait for the screen! Run shoulder to shoulder.">${esc(step.note)}</textarea></label></section>`;
@@ -661,6 +673,7 @@ function wire() {
     const i = currentStepIndex();
     if (t.id === 'ballStartSel') commit((pl) => (pl.ballStart = t.value));
     else if (t.id === 'showDefChk') commit((pl) => (pl.showDefense = t.checked));
+    else if (t.id === 'autoDefChk') commit((pl) => (pl.autoDefense = t.checked));
     else if (t.id === 'ballFirstChk' && i >= 0) commit((pl) => (pl.steps[i].ballFirst = t.checked));
   });
 

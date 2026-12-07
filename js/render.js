@@ -116,11 +116,26 @@ export function stepLinesMarkup(ds, opts = {}) {
   let out = '';
   const dim = (id) => (opts.highlight && id !== opts.highlight ? 0.25 : 1);
   for (const [id, mv] of Object.entries(ds.moves)) {
-    out += moveMarkup(id, mv.type, mv.dense, { opacity: (opts.opacity ?? 1) * dim(id), badge: opts.badge });
+    // Automatic defender moves are drawn lighter so the offense stays the focus.
+    const auto = mv.auto ? 0.5 : 1;
+    out += moveMarkup(id, mv.type, mv.dense, { opacity: (opts.opacity ?? 1) * dim(id) * auto, badge: mv.auto ? null : opts.badge });
   }
   if (ds.ball) {
     const involved = opts.highlight && ![ds.ball.from, ds.ball.to].includes(opts.highlight);
     out += ballLineMarkup(ds.ball, { opacity: (opts.opacity ?? 1) * (involved ? 0.25 : 1), badge: opts.badge });
+  }
+  return out;
+}
+
+/** Setup view: a faint dotted line from each defender to the player they guard. */
+export function matchupMarkup(play, positions) {
+  let out = '';
+  for (const x of Object.keys(play.guards || {})) {
+    const man = play.guards[x];
+    const a = positions[x];
+    const b = man && positions[man];
+    if (!a || !b) continue;
+    out += `<line x1="${fmt(a[0])}" y1="${fmt(a[1])}" x2="${fmt(b[0])}" y2="${fmt(b[1])}" stroke="${DEFENSE_COLOR}" stroke-width="0.15" stroke-dasharray="0.3 0.35" opacity="0.6"/>`;
   }
   return out;
 }
@@ -174,10 +189,10 @@ export function ballMarkup(ball) {
 
 export function labelsMarkup(labels, positions, highlight) {
   let out = '';
-  for (const { id, text } of labels) {
+  for (const { id, text, also } of labels) {
     const p = positions[id];
     if (!p) continue;
-    if (highlight && highlight !== id) continue;
+    if (highlight && highlight !== id && highlight !== also) continue;
     const w = text.length * 0.78 + 1.2;
     const x = p[0];
     const y = p[1] - 3.1;

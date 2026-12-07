@@ -55,14 +55,15 @@ export const FORMATIONS = {
 };
 
 /** Default man-to-man spots: each defender a step between their player and the basket. */
+/** Where a defender stands by default: a step between their player and the basket. */
+export function defaultDefenderSpot(p) {
+  const x = lerpPt(p, COURT.rim, 0.2);
+  return roundPt([x[0], Math.max(0.8, x[1])]);
+}
+
+/** Default man-to-man spots: X1 on 1, X2 on 2, ... */
 export function defenseFor(offense) {
-  const out = {};
-  OFFENSE.forEach((oid, i) => {
-    const p = offense[oid];
-    const x = lerpPt(p, COURT.rim, 0.2);
-    out[DEFENSE[i]] = roundPt([x[0], Math.max(0.8, x[1])]);
-  });
-  return out;
+  return Object.fromEntries(OFFENSE.map((oid, i) => [DEFENSE[i], defaultDefenderSpot(offense[oid])]));
 }
 
 export function newId() {
@@ -78,6 +79,8 @@ export function createPlay(formation = 'five-out', name = 'New Play') {
     name,
     notes: '',
     showDefense: false,
+    autoDefense: true,
+    guards: defaultGuards(),
     ballStart: 'O1',
     names: {},
     start: { ...offense, ...defenseFor(offense) },
@@ -94,6 +97,32 @@ export function applyFormation(play, formation) {
   if (!f) return;
   const offense = structuredClone(f.offense);
   Object.assign(play.start, offense, defenseFor(offense));
+  play.guards = defaultGuards();
+}
+
+// ---------- Defense: who guards whom, and following automatically ----------
+
+/** X1 guards 1, X2 guards 2, ... */
+export const defaultGuards = () => Object.fromEntries(DEFENSE.map((x, i) => [x, OFFENSE[i]]));
+
+/** The offensive player a defender is guarding (null if nobody). */
+export const guardOf = (play, x) => (play.guards && x in play.guards ? play.guards[x] : OFFENSE[DEFENSE.indexOf(x)]) || null;
+
+const SCREEN_CONTACT = 2.6; // feet: a defender this close to a set screen runs into it
+
+/** How far a defender plays off their player, taken from where the coach placed them in Setup. */
+function guardDistance(play, x) {
+  const man = guardOf(play, x);
+  if (!man) return 3.5;
+  return clamp(dist(play.start[x], play.start[man]), 2, 6);
+}
+
+/** The defender's spot: between their player and the basket. */
+export function guardSpot(p, d) {
+  const toRim = dist(p, COURT.rim);
+  if (toRim < 0.01) return [...p];
+  const k = Math.min(d, toRim * 0.6) / toRim;
+  return [p[0] + (COURT.rim[0] - p[0]) * k, p[1] + (COURT.rim[1] - p[1]) * k];
 }
 
 export const visibleIds = (play) => (play.showDefense ? [...OFFENSE, ...DEFENSE] : [...OFFENSE]);
@@ -106,6 +135,8 @@ export function derive(play) {
   let pos = structuredClone(play.start);
   let holder = OFFENSE.includes(play.ballStart) ? play.ballStart : null;
   let screeners = new Set();
+  let lastScreens = []; // screens still standing from the previous step: [{id, pos}]
+  let outOfPosition = new Set(); // defenders that got screened and need to recover
   const steps = play.steps.map((step, index) => {
     const startPos = structuredClone(pos);
     const startHolder = holder;
@@ -142,6 +173,45 @@ export function derive(play) {
       endPos[id] = [...end];
     }
 
+    // Defenders without a drawn path follow their player, unless a screen stops them.
+    const screened = {}; // defender -> screener
+    if (play.showDefense && play.autoDefense !== false) {
+      const screens = [
+        ...lastScreens,
+        ...Object.keys(moves).filter((k) => moves[k].type === 'screen').map((k) => ({ id: k, pos: moves[k].end })),
+      ];
+      for (const x of DEFENSE) {
+        if (moves[x] || !startPos[x]) continue;
+        const man = guardOf(play, x);
+        if (!man) continue;
+        const d = guardDistance(play, x);
+        let path = null;
+        if (moves[man]) path = rebase(moves[man].dense.map((p) => guardSpot(p, d)), startPos[x]);
+        else if (outOfPosition.has(x)) path = [startPos[x], guardSpot(startPos[man], d)];
+        if (!path) continue;
+        const walls = screens.filter((s) => s.id !== man);
+        let stopAt = -1;
+        let by = null;
+        for (let k = 0; k < path.length && stopAt < 0; k++) {
+          const hit = walls.find((s) => dist(path[k], s.pos) < SCREEN_CONTACT);
+          if (hit) {
+            stopAt = k;
+            by = hit.id;
+          }
+        }
+        let fraction = 1;
+        if (stopAt >= 0) {
+          screened[x] = by;
+          fraction = path.length > 1 ? stopAt / (path.length - 1) : 0;
+          path = path.slice(0, Math.max(1, stopAt + 1));
+        }
+        if (path.length < 2 || length(path) < 0.3) continue;
+        const end = path[path.length - 1];
+        moves[x] = { type: 'cut', dense: path, len: length(path), end, auto: true, follows: man, fraction };
+        endPos[x] = [...end];
+      }
+    }
+
     if (ball) {
       const at = ballFirst ? startPos : endPos;
       ball.fromPos = at[ball.from];
@@ -151,7 +221,10 @@ export function derive(play) {
     pos = endPos;
     holder = holderAfter;
     screeners = new Set(Object.keys(moves).filter((k) => moves[k].type === 'screen'));
-    return { index, startPos, endPos, startHolder, moveHolder, holderAfter, ball, ballFirst, moves, note: step.note || '' };
+    // A screener who stays put after the step is still a wall in the next one.
+    lastScreens = [...screeners].map((k) => ({ id: k, pos: endPos[k] }));
+    outOfPosition = new Set(Object.keys(screened));
+    return { index, startPos, endPos, startHolder, moveHolder, holderAfter, ball, ballFirst, moves, screened, note: step.note || '' };
   });
   return { steps, finalPos: pos, finalHolder: holder };
 }
@@ -226,7 +299,11 @@ export function describeStep(play, ds) {
     else if (mv.after === 'pop') moveLines.push({ id, kind: 'cut', text: `${L(id)} pops out to ${where}` });
     else moveLines.push({ id, kind: 'cut', text: `${L(id)} cuts to ${where}` });
   }
-  const defenseMoves = Object.keys(ds.moves).filter(isDefense);
+  for (const [x, by] of Object.entries(ds.screened || {})) {
+    const man = guardOf(play, x);
+    moveLines.push({ id: x, also: man, ids: [by], kind: 'screened', text: `${L(x)} runs into ${L(by)}'s screen — ${man ? `${L(man)} is open!` : 'stuck!'}` });
+  }
+  const defenseMoves = Object.keys(ds.moves).filter((k) => isDefense(k) && !ds.moves[k].auto);
   if (defenseMoves.length) {
     moveLines.push({ id: defenseMoves[0], ids: defenseMoves, kind: 'defense', text: `Defense moves: ${defenseMoves.map(L).join(', ')}` });
   }
@@ -299,6 +376,8 @@ export function normalizePlay(raw) {
     name: str(raw.name, 80) || 'Untitled Play',
     notes: str(raw.notes, 2000),
     showDefense: !!raw.showDefense,
+    autoDefense: raw.autoDefense !== false,
+    guards: defaultGuards(),
     ballStart: [...OFFENSE, null].includes(raw.ballStart) ? raw.ballStart : 'O1',
     names: {},
     start: {},
@@ -309,6 +388,10 @@ export function normalizePlay(raw) {
     if (n) play.names[id] = n;
   }
   for (const id of [...OFFENSE, ...DEFENSE]) play.start[id] = pt(raw.start?.[id], base.start[id]);
+  for (const x of DEFENSE) {
+    const g = raw.guards?.[x];
+    if (g === null || OFFENSE.includes(g)) play.guards[x] = g;
+  }
   const steps = Array.isArray(raw.steps) ? raw.steps.slice(0, 40) : [];
   for (const s of steps) {
     if (!s || typeof s !== 'object') continue;

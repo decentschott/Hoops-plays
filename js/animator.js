@@ -1,7 +1,7 @@
 // Turns a derived play into a timeline and computes what the court looks like at any moment.
 
 import { dist, clamp, easeInOut, lerpPt, sampleAt } from './geometry.js';
-import { COURT, isDefense } from './model.js';
+import { COURT, guardOf, isDefense } from './model.js';
 
 const RUN_SPEED = 10; // feet per second at 1x
 const DRIBBLE_SPEED = 8;
@@ -15,8 +15,16 @@ export function stepTiming(ds) {
   const perPlayer = {};
   let movesDur = 0;
   for (const [id, mv] of Object.entries(ds.moves)) {
+    if (mv.auto) continue;
     const speed = mv.type === 'dribble' ? DRIBBLE_SPEED : RUN_SPEED;
     perPlayer[id] = clamp(mv.len / speed, 0.7, 5);
+    movesDur = Math.max(movesDur, perPlayer[id]);
+  }
+  // Defenders who follow automatically move in step with their player.
+  for (const [id, mv] of Object.entries(ds.moves)) {
+    if (!mv.auto) continue;
+    const base = perPlayer[mv.follows] ?? clamp(mv.len / RUN_SPEED, 0.7, 3);
+    perPlayer[id] = Math.max(0.3, base * (mv.fraction ?? 1));
     movesDur = Math.max(movesDur, perPlayer[id]);
   }
   let ballDur = 0;
@@ -89,9 +97,14 @@ export function frameAt(play, derived, sched, time) {
     progress[id] = e;
     moving[id] = raw > 0 && raw < 1;
     const screenHold = mv.type === 'screen' && raw >= 1 && t < tm.movesStart + tm.movesDur + 0.6;
-    if (isDefense(id)) continue;
+    if (isDefense(id)) continue; // defenders only get a label when they are screened (below)
     const word = mv.after === 'roll' ? 'ROLL' : mv.after === 'pop' ? 'POP' : ACTION_WORDS[mv.type];
     if (moving[id] || screenHold) labels.push({ id, text: word });
+  }
+
+  for (const x of Object.keys(ds.screened || {})) {
+    const from = tm.movesStart + (tm.perPlayer[x] ?? 0);
+    if (t >= from && t < tm.movesStart + tm.movesDur + 0.7) labels.push({ id: x, text: 'SCREENED!', also: guardOf(play, x) });
   }
 
   // Ball

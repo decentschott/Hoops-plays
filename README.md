@@ -35,6 +35,13 @@ No install, no accounts, no server. It's a static web page that works on a lapto
 
 Undo/redo (Ctrl+Z / Ctrl+Shift+Z) and autosave are always on.
 
+### Defense
+Turn on **Show defense** in Setup. Each X guards one player; a faint dotted line shows who. Drag an X next to a different player to switch the matchup, for example to show a double team.
+
+Defenders **follow their player automatically**. When an offensive player cuts or dribbles, their defender moves with them and stays between them and the basket. If the defender's path runs into a **screen**, they get stuck. The caption then says "X1 runs into 5's screen — 1 is open!" and the defender shows a **SCREENED!** label. In the next step they recover toward their player. A screen keeps working for one step after it's set, so "screen in step 2, cut off it in step 3" works.
+
+To control a defender yourself, draw a path for them in that step; it overrides auto-follow for that step only. **Erase** a defender's path to hand them back to auto-follow. You can also turn auto-follow off for the whole play in Setup.
+
 ### Watch mode (players)
 - ▶ plays the play. ◀ / ▶▏ step through it. Choose a speed: *Slow motion*, *Learning* or *Game speed*.
 - Tap a number under **Watch your number** to highlight that player's job.

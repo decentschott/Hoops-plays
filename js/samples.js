@@ -30,15 +30,14 @@ function pickAndRoll() {
     X1: [25, 27.5], X2: [38.5, 18], X3: [11.5, 18], X4: [42.5, 5], X5: [29.5, 13.5],
   });
   p.steps = [
-    step({ O5: screen([31, 17], [30, 23], [27.4, 27.6]), X5: cut([29.5, 13.5], [29, 19], [28.5, 23]) }, null,
+    step({ O5: screen([31, 17], [30, 23], [27.4, 27.6]) }, null,
       '5 runs up and sets a screen next to 1\'s defender. Feet wide, arms in, stand still!'),
     step({
       O1: dribble([25, 31], [28, 32.5], [31.5, 29.5], [33, 23]),
       O5: cut([27.4, 27.6], [27.5, 20], [25.8, 9]),
-      X1: cut([25, 27.5], [26, 29.5]),
-      X5: cut([28.5, 23], [31.5, 24.5]),
-    }, null, '1 dribbles off the screen, shoulder to shoulder with 5. Then 5 "rolls" — turns and runs to the basket.'),
-    step({}, pass('O5'), 'Both defenders went to 1, so 5 is open! Bounce pass to 5.'),
+      X5: cut([29.8, 22.5], [31.5, 26]),
+    }, null, '1 dribbles off the screen, shoulder to shoulder with 5. 1\'s defender runs into the screen. Then 5 "rolls" — turns and runs to the basket.'),
+    step({}, pass('O5'), '5\'s defender stepped up to stop 1, so 5 is open! Bounce pass to 5.'),
     step({}, shot, '5 lays it in.'),
   ];
   return p;

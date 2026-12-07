@@ -1,7 +1,7 @@
 // Mouse / touch drawing on the court.
 
 import { clamp, dist, length, rebase, retarget, roundPt, simplify } from './geometry.js';
-import { COURT, OFFENSE, defenseFor, isDefense, isOffense, playerLabel, visibleIds } from './model.js';
+import { COURT, DEFENSE, OFFENSE, defaultDefenderSpot, guardOf, isDefense, isOffense, playerLabel, visibleIds } from './model.js';
 import { ballLineMarkup, draftMarkup } from './render.js';
 
 export const TOOLS = {
@@ -11,7 +11,7 @@ export const TOOLS = {
   screen: { label: 'Screen', key: 'S', hint: 'Drag from a player to the spot where they set the screen.' },
   pass: { label: 'Pass', key: 'P', hint: 'Drag from the player with the ball to a teammate — or tap one, then the other.' },
   shoot: { label: 'Shoot', key: 'H', hint: 'Tap the player with the ball to take the shot.' },
-  erase: { label: 'Erase', key: 'E', hint: 'Tap a player to erase what they do in this step.' },
+  erase: { label: 'Erase', key: 'E', hint: 'Tap a player to erase what they do in this step. Erasing a defender\'s path makes them follow their player again.' },
 };
 
 const clampPt = (p) => {
@@ -154,10 +154,17 @@ export function installEditor(app) {
     if (gesture.kind === 'setup-move') {
       gesture.moved = true;
       const play = state.play;
-      play.start[gesture.id] = roundPt(p);
-      if (isOffense(gesture.id) && !play.showDefense) {
-        const idx = OFFENSE.indexOf(gesture.id);
-        play.start['X' + (idx + 1)] = defenseFor(play.start)['X' + (idx + 1)];
+      const before = play.start[gesture.id];
+      const now = roundPt(p);
+      play.start[gesture.id] = now;
+      if (isOffense(gesture.id)) {
+        // Their defender comes along: same spot relative to them (or the default spot if defense is hidden).
+        for (const x of DEFENSE) {
+          if (guardOf(play, x) !== gesture.id) continue;
+          play.start[x] = play.showDefense
+            ? roundPt(clampPt([play.start[x][0] + now[0] - before[0], play.start[x][1] + now[1] - before[1]]))
+            : defaultDefenderSpot(now);
+        }
       }
       app.refresh({ panel: false });
     } else if (gesture.kind === 'draw') {
@@ -182,8 +189,25 @@ export function installEditor(app) {
     const p = e.type === 'pointercancel' ? null : toCourt(e);
 
     if (g.kind === 'setup-move') {
-      if (g.moved) app.commitSnapshot(g.snapshot);
-      else app.renderStage();
+      if (!g.moved) return app.renderStage();
+      // A defender dropped next to an offensive player now guards that player.
+      if (isDefense(g.id)) {
+        const play = state.play;
+        let best = null;
+        let bestD = 9;
+        for (const o of OFFENSE) {
+          const d = dist(play.start[o], play.start[g.id]);
+          if (d < bestD) {
+            bestD = d;
+            best = o;
+          }
+        }
+        if (best && best !== guardOf(play, g.id)) {
+          play.guards = { ...play.guards, [g.id]: best };
+          app.toast(`${playerLabel(play, g.id)} now guards <b>${playerLabel(play, best)}</b>${play.autoDefense !== false ? ' and will follow them' : ''}.`);
+        }
+      }
+      app.commitSnapshot(g.snapshot);
       return;
     }
     if (!p) return app.renderStage();
