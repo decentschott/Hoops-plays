@@ -4,7 +4,9 @@ Draw basketball plays, animate them step by step, and share them with your playe
 
 Built for coaches of **young players**: plays are broken into small steps, every player has their own colour, each action is labelled as it happens (CUT, DRIBBLE, SCREEN, PASS, SHOOT!), and every step is described in plain English ("5 sets a screen for 1", "1 cuts to the basket").
 
-No install, no accounts, no server. It's a static web page that works on a laptop, tablet or phone.
+**Open it: https://decentschott.github.io/Hoops-plays/**
+
+You don't need an account or a server. It's a web page that works on a laptop, tablet or phone. You can also install it like an app, and it keeps working without wi-fi.
 
 ## What young players need to see, and how the app shows it
 
@@ -57,6 +59,7 @@ There are four ways to send a single play or a whole playbook. All of them are u
 
 | Way | Best for | What the other person gets |
 | --- | --- | --- |
+| **QR code** | Whiteboard, TV or printed handout in the gym | Players point their phone camera at it and the play opens (the same thing as the player link). **Show big** makes it fill the screen. |
 | **Player link** | Team text or group chat | A watch-only view. For a playbook, a play picker with ◀ ▶ buttons. "Watch your number" stays on as they switch plays. |
 | **Coach link** | Assistant coaches | Their own editable copy of the play or the whole playbook, saved in their browser. |
 | **File** (`.playbook.json` / `.play.json`) | Email, AirDrop, backups, very large playbooks | On phones it opens the share sheet; on computers it downloads the file. The other person opens it with **Playbooks → Import file…**. |
@@ -65,6 +68,15 @@ There are four ways to send a single play or a whole playbook. All of them are u
 How it works:
 - No server is involved. The whole play or playbook is compressed into the link itself. A 3–4 play playbook makes a link of about 1,500 characters. If a link goes over about 4,000 characters, the app warns you, because some SMS apps cut long links off. In that case, send the file instead.
 - Your plays and playbooks are saved in the browser you made them in. To move them to another device or keep a backup, use **Back up all plays** (in *All plays*). It saves every play as one file that you can import anywhere.
+
+## Install it / use it offline
+
+- **Android, Chrome or Edge:** click **⬇ Install app** in the top bar, or use the browser menu → *Install app* / *Add to Home screen*.
+- **iPhone / iPad (Safari):** tap the Share button → **Add to Home Screen**.
+
+Once installed (or after the first visit), the app opens without an internet connection, which helps in gyms with bad signal. When you're online it always loads the newest version.
+
+New visitors see a short **How it works** guide; reopen it any time with the **?** button.
 
 ## Run it locally
 
@@ -86,7 +98,7 @@ In the repository go to **Settings → Pages → Build and deployment**, choose 
 npm test
 ```
 
-Uses Node's built-in test runner (Node 18+). There are no dependencies.
+Uses Node's built-in test runner (Node 18+). There are no dependencies to install. If you add a file under `js/`, also add it to the list in `sw.js` (a test checks this).
 
 ## Project layout
 
@@ -101,6 +113,10 @@ js/render.js      SVG for the court, players, ball, coaching lines and labels
 js/geometry.js    path smoothing, simplification, zig-zags, arrowheads
 js/share.js       compress a play into a URL and back
 js/storage.js     the playbook (localStorage)
+js/print.js       printable playbook / PDF
+sw.js             offline support (service worker)
+manifest.webmanifest, icons/   install-as-an-app details and icons, plus the link-preview image
+vendor/qrcode.js  QR code generator by Kazuhiko Arase (MIT licence)
 js/samples.js     starter plays: Give and Go, Pick and Roll, Backdoor Cut, Pass and Screen Away
 tests/            unit tests for the model, animation and sharing
 ```

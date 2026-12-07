@@ -7,6 +7,23 @@
   <meta name="description" content="Draw basketball plays, animate them step by step, and share them with your players." />
   <meta name="theme-color" content="#13213c" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f97316' stroke='%237c2d12' stroke-width='2'/%3E%3Cpath d='M2 16h28M16 2v28M6 6c6 5 6 15 0 20M26 6c-6 5-6 15 0 20' stroke='%237c2d12' stroke-width='1.6' fill='none'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Hoops Plays" />
+
+  <!-- Link previews in texts, chats and social posts -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Hoops Plays" />
+  <meta property="og:title" content="Hoops Plays — basketball plays your players can watch" />
+  <meta property="og:description" content="Draw a play, watch it run step by step, and find your number. Tap to open." />
+  <meta property="og:image" content="https://decentschott.github.io/Hoops-plays/icons/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://decentschott.github.io/Hoops-plays/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body data-mode="edit">
@@ -23,6 +40,8 @@
     <div class="top-actions">
       <button id="undoBtn" class="icon-btn edit-only" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
       <button id="redoBtn" class="icon-btn edit-only" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+      <button id="installBtn" class="btn" hidden>⬇ Install app</button>
+      <button id="helpBtn" class="icon-btn" title="How it works" aria-label="How it works">?</button>
       <button id="libraryBtn" class="btn">📋 Playbooks</button>
       <button id="shareBtn" class="btn primary">Share</button>
     </div>
@@ -112,6 +131,11 @@
       <div><b>For coaches</b> <span class="muted">— gets their own copy to edit</span></div>
       <div class="copy-row"><input id="editLinkInput" readonly /><button class="btn" data-copy="editLinkInput">Copy</button></div>
     </div>
+    <div class="share-row qr-row">
+      <div><b>QR code</b> <span class="muted">— players scan it with their phone camera (great on a whiteboard or TV)</span></div>
+      <div class="qr-wrap"><div id="qrBox" class="qr-box" role="img" aria-label="QR code for the player link"></div>
+        <button id="qrBigBtn" class="btn small">Show big</button></div>
+    </div>
     <p id="shareWarn" class="share-warn" hidden></p>
     <div class="share-row">
       <div><b>As a file</b> <span class="muted">— for email, AirDrop or a backup. Open it with <i>Import file</i>.</span></div>
@@ -119,8 +143,30 @@
     </div>
   </dialog>
 
+  <dialog id="qrDlg" class="dlg qr-dlg" aria-label="QR code">
+    <form method="dialog" class="dlg-head"><h2 id="qrDlgTitle">Scan to watch</h2><button class="icon-btn" aria-label="Close">✕</button></form>
+    <div id="qrBig" class="qr-big"></div>
+    <p class="muted center">Open your phone camera and point it at the code.</p>
+  </dialog>
+
+  <dialog id="helpDlg" class="dlg wide">
+    <form method="dialog" class="dlg-head"><h2>Welcome to Hoops Plays 🏀</h2><button class="icon-btn" aria-label="Close">✕</button></form>
+    <p class="muted">Draw your plays, show them to your team as animations, and send them out with one link. There's no account to make. Your plays are saved in this browser.</p>
+    <ol class="how">
+      <li><span class="how-num">1</span><div><b>Draw</b><p>In <b>Draw</b> mode, set up where players start. Then pick a tool (Cut, Dribble, Screen, Pass, Shoot) and drag from a player. Each step is one moment of the play. Add steps with <b>+ Step</b>.</p></div></li>
+      <li><span class="how-num">2</span><div><b>Watch</b><p>Press <b>▶</b>. Players move one step at a time, and each step is explained in plain words. In <b>Watch</b> mode, players tap their number to see their own job.</p></div></li>
+      <li><span class="how-num">3</span><div><b>Share</b><p><b>Share</b> gives you a link or QR code for players and a copy for other coaches. <b>📋 Playbooks</b> groups plays so you can send them together, as a file or a printable PDF.</p></div></li>
+      <li><span class="how-num">4</span><div><b>Take it to the gym</b><p>Install it on your phone or tablet so it works without wi-fi. Use <b>⬇ Install app</b> if your browser shows it. On iPhone or iPad, tap the Share button, then <b>Add to Home Screen</b>.</p></div></li>
+    </ol>
+    <div class="btn-wrap end">
+      <button id="helpSampleBtn" class="btn">Look at a sample play</button>
+      <button id="helpNewBtn" class="btn primary">Start my first play</button>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="vendor/qrcode.js"></script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

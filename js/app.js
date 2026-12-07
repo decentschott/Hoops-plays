@@ -835,10 +835,33 @@ async function openShare(ctx) {
   }
   $('#watchLinkInput').value = watch;
   $('#editLinkInput').value = edit;
+  shareQrUrl = watch;
+  renderQR($('#qrBox'), watch);
   const warn = $('#shareWarn');
   warn.hidden = watch.length < 4000;
   warn.textContent = `This is a long link (${watch.length.toLocaleString()} characters). Email and most chat apps handle it fine, but some text-message apps cut long links off. If someone can't open it, send the file instead or split it into smaller playbooks.`;
   $('#shareDlg').showModal();
+}
+
+let shareQrUrl = '';
+
+/** Draws a QR code for a link (needs vendor/qrcode.js). */
+function renderQR(el, url) {
+  const ok = typeof window.qrcode === 'function';
+  let svgText = '';
+  if (ok) {
+    try {
+      const qr = window.qrcode(0, 'L');
+      qr.addData(url);
+      qr.make();
+      svgText = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } catch {
+      svgText = '';
+    }
+  }
+  el.innerHTML = svgText || 'This link is too long for a QR code. Share the link or file instead.';
+  $('#qrBigBtn').disabled = !svgText;
+  return !!svgText;
 }
 
 async function sendFile(ctx) {
@@ -1014,6 +1037,11 @@ function wireDialogs() {
     setTimeout(() => (b.textContent = 'Copy'), 1500);
   });
   $('#sendFileBtn').addEventListener('click', () => shareCtx && sendFile(shareCtx));
+  $('#qrBigBtn').addEventListener('click', () => {
+    $('#qrDlgTitle').textContent = `Scan to watch “${shareCtx?.name || 'the play'}”`;
+    renderQR($('#qrBig'), shareQrUrl);
+    $('#qrDlg').showModal();
+  });
   $('#printShareBtn').addEventListener('click', () => shareCtx && printCtx(shareCtx));
 
   // Read-only views (opened from a player link)
@@ -1059,10 +1087,76 @@ function renderReadonlyBar() {
   }
 }
 
+// ---------- Welcome guide, install, offline ----------
+
+const WELCOMED_KEY = 'hoops-plays.welcomed.v1';
+
+function wireHelp() {
+  const dlg = $('#helpDlg');
+  $('#helpBtn').addEventListener('click', () => dlg.showModal());
+  $('#helpSampleBtn').addEventListener('click', () => {
+    dlg.close();
+    const sample = store.listPlays().find((p) => p.name === 'Give and Go');
+    if (sample && sample.id !== state.play.id) loadPlay(sample, { mode: 'watch' });
+    else setMode('watch');
+    toast('Press <b>▶</b> to watch the play.');
+  });
+  $('#helpNewBtn').addEventListener('click', () => {
+    dlg.close();
+    openInEditor(createPlay('five-out', 'My First Play'));
+    $('#playName').select();
+    toast('Name your play, drag players into place, then draw step 1.');
+  });
+  dlg.addEventListener('close', () => {
+    try {
+      localStorage.setItem(WELCOMED_KEY, '1');
+    } catch {
+      /* private mode */
+    }
+  });
+}
+
+function maybeWelcome() {
+  let seen = false;
+  try {
+    seen = !!localStorage.getItem(WELCOMED_KEY);
+  } catch {
+    seen = true;
+  }
+  if (!seen && !state.readonly) $('#helpDlg').showModal();
+}
+
+function wireInstall() {
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e;
+    $('#installBtn').hidden = false;
+  });
+  $('#installBtn').addEventListener('click', async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    await deferred.userChoice.catch(() => null);
+    deferred = null;
+    $('#installBtn').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => {
+    $('#installBtn').hidden = true;
+    toast('Installed! Hoops Plays now opens from your home screen, even without wi-fi.');
+  });
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {
+      /* offline support is a bonus; the app works without it */
+    });
+  }
+}
+
 // ---------- Start-up ----------
 
 async function start() {
   wire();
+  wireHelp();
+  wireInstall();
   const hash = new URLSearchParams(location.hash.slice(1));
   const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
   try {
@@ -1107,6 +1201,7 @@ async function start() {
   const current = store.getPlay(store.getCurrentId()) || store.listPlays()[0] || createPlay();
   loadPlay(current, { mode: 'edit' });
   if (!state.setup) goToStep(0);
+  maybeWelcome();
 }
 
 window.addEventListener('hashchange', () => location.reload());

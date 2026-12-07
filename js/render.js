@@ -27,8 +27,8 @@ export function courtMarkup() {
   <line class="court-board" x1="22" y1="4" x2="28" y2="4" stroke="#f8fafc" stroke-width="0.45" stroke-linecap="round"/>
   <line class="court-board" x1="25" y1="4" x2="25" y2="${rim[1] - 0.75}" stroke="#f8fafc" stroke-width="0.25"/>
   <circle cx="${rim[0]}" cy="${rim[1]}" r="0.75" fill="none" stroke="#f97316" stroke-width="0.28"/>
-  <text x="25" y="-3.6" class="court-note">BASELINE</text>
-  <text x="25" y="48.6" class="court-note">HALF COURT</text>`;
+  <text x="25" y="-3.6" class="court-note" font-size="1.1" fill="rgba(255,255,255,0.45)" text-anchor="middle" font-weight="700" letter-spacing="0.3">BASELINE</text>
+  <text x="25" y="48.6" class="court-note" font-size="1.1" fill="rgba(255,255,255,0.45)" text-anchor="middle" font-weight="700" letter-spacing="0.3">HALF COURT</text>`;
 }
 
 export function defsMarkup() {
